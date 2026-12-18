@@ -2,12 +2,12 @@
 // 역할: 회원가입 (POST /users). 아이디는 입력과 동시에 중복 확인(GET /users/exists, 400ms 디바운스)
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { API_URL } from '../api/config';
 import { useFetch } from '../api/useFetch';
 import GenrePicker from '../components/GenrePicker';
 import '../styles/LoginPage.css';
 import '../styles/Account.css';
 
-const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8080').replace(/\/+$/, '');
 const ID_PATTERN = /^[a-zA-Z0-9_]{4,20}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

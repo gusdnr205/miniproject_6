@@ -44,7 +44,7 @@ npm ci
 npm run dev
 ```
 
-브라우저에서 터미널에 표시된 주소(기본 `http://localhost:5173`)를 엽니다. `frontend/.env`의 `VITE_API_URL=http://localhost:8080`으로 백엔드에 연결합니다. 프론트엔드와 백엔드 사이에 소스 파일의 상대 경로 참조는 없습니다.
+브라우저에서 터미널에 표시된 주소(기본 `http://localhost:5173`)를 엽니다. 프론트는 API를 상대 경로 `/api`로 요청하고(`frontend/.env`의 `VITE_API_URL=/api`, 없으면 기본값), Vite 개발 서버가 `/api`를 떼어 `http://localhost:8080`으로 프록시합니다. 배포 환경에서는 nginx가 같은 규칙으로 넘깁니다. 프론트엔드와 백엔드 사이에 소스 파일의 상대 경로 참조는 없습니다.
 
 ## 검증
 

@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { API_URL } from "../api/config";
 import "../styles/LoginPage.css";
 import "../styles/Account.css";
-
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
 // ★ 로그인 잠금 설정: 5번 틀리면 30초 잠금
 const MAX_FAIL = 5;
@@ -51,7 +50,7 @@ export default function LoginPage({ onLogin }) {
     setLoading(true);
     try {
       // JWT 로그인: POST /login 으로 아이디·비밀번호를 보내고, 성공하면 토큰을 받는다
-      const res = await fetch(`${API_URL.replace(/\/+$/, "")}/login`, {
+      const res = await fetch(`${API_URL}/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ID: userId.trim(), PASSWORD: password }),

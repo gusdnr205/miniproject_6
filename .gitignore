@@ -6,8 +6,8 @@
 **/.vscode/
 **/data/
 **/.env
-frontend/.env
-!frontend/.env
+**/.env.*
+!**/.env.example
 **/config/api-keys.properties
 **/run-backend.cmd
 **/run-backend.ps1

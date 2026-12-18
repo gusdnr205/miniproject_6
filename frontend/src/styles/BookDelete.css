@@ -1,0 +1,102 @@
+.list-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.list-selection label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.list-card:has(> .list-card-select) {
+  position: relative;
+}
+
+.list-card-select {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.list-selection input[type='checkbox'],
+.list-card-select input[type='checkbox'] {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid #60766c;
+  border-radius: 4px;
+  background: transparent;
+  color: #1f6b52;
+  cursor: inherit;
+}
+
+.list-selection input[type='checkbox']:checked::before,
+.list-card-select input[type='checkbox']:checked::before {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.list-selection input[type='checkbox']:focus-visible,
+.list-card-select input[type='checkbox']:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.list-btn.list-btn-danger,
+.detail-btn.detail-btn-danger {
+  border-color: #b3412c;
+  color: #b3412c;
+}
+
+.list-btn-danger:disabled,
+.detail-btn-danger:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.list-delete-error,
+.detail-delete-error {
+  margin-bottom: 16px;
+  color: #963829;
+  font-size: 14px;
+}
+
+.delete-book-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid #dfe3e0;
+  border-radius: 16px;
+  background: #fff;
+  color: #1c2420;
+  text-align: left;
+}
+
+.delete-book-dialog::backdrop { background: rgb(17 30 24 / 55%); }
+.delete-book-dialog h2 { color: inherit; font-size: 20px; font-weight: 700; }
+.delete-book-dialog p { color: #53645b; font-size: 15px; }
+.delete-book-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.delete-book-actions button { padding: 9px 14px; border: 1px solid #dfe3e0; border-radius: 8px; background: #fff; color: #1c2420; cursor: pointer; }
+.delete-book-actions .delete-book-confirm { border-color: #963829; background: #963829; color: #fff; }
+
+/* 확인 버튼 하나짜리 알림창(MessageDialog): 글자와 버튼 가운데 정렬 */
+.message-dialog-center { text-align: center; }
+.message-dialog-center .delete-book-actions { justify-content: center; }
+.message-dialog-center .delete-book-actions button { min-width: 120px; }

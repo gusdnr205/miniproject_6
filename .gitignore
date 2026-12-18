@@ -1,0 +1,16 @@
+**/node_modules/
+**/dist/
+**/build/
+**/.gradle/
+**/.idea/
+**/.vscode/
+**/data/
+**/.env
+**/.env.*
+!**/.env.example
+**/config/api-keys.properties
+**/run-backend.cmd
+**/run-backend.ps1
+*.log
+*.mv.db
+*.trace.db

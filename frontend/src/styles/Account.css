@@ -1,0 +1,148 @@
+/* 위치: src/styles/Account.css
+   회원가입·비밀번호 찾기·마이페이지 공용 스타일
+   기본 입력칸·버튼은 LoginPage.css의 login-* 클래스를 그대로 쓰고, 여기에는 추가분만 둔다 */
+
+/* 로그인 화면 아래 링크 (회원가입 | 비밀번호 찾기) */
+.login-links {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--color-sub);
+}
+
+.login-links button {
+  color: var(--color-primary);
+  font-size: 14px;
+}
+
+.login-links button:hover {
+  text-decoration: underline;
+}
+
+.login-notice {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--color-primary);
+}
+
+/* 회원가입·비밀번호 찾기는 입력칸이 많아서 한 줄 카드로 */
+.account-card {
+  max-width: 520px;
+}
+
+.account-card .login-form {
+  padding: 24px 20px;
+}
+
+/* 입력칸 아래 안내 문구 (아이디 사용 가능 여부 등) */
+.account-hint {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--color-sub);
+}
+
+.account-hint.ok {
+  color: var(--color-primary);
+}
+
+.account-hint.error {
+  color: var(--color-danger);
+}
+
+.account-optional {
+  font-weight: 400;
+  color: var(--color-sub);
+}
+
+.genre-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.genre-picker .login-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.account-secondary-button {
+  height: var(--touch);
+  margin-top: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  color: var(--color-text);
+}
+
+.account-secondary-button:hover:not(:disabled) {
+  background: var(--color-primary-light);
+}
+
+/* ===== 마이페이지 ===== */
+.mypage {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+  text-align: left;
+  color-scheme: light;
+  color: var(--color-text);
+}
+
+.mypage-title {
+  margin-bottom: 16px;
+  font-size: 32px;
+}
+
+.mypage-section {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 20px;
+  padding: 24px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.mypage-section h2 {
+  margin-bottom: 4px;
+  font-size: 20px;
+}
+
+.mypage-section .login-button {
+  align-self: flex-end;
+  min-width: 140px;
+  padding: 0 20px;
+  margin-top: 20px;
+}
+
+.mypage-readonly {
+  color: var(--color-sub);
+}
+
+.mypage-key-status {
+  margin: 8px 0 4px;
+  font-size: 15px;
+}
+
+.mypage-key-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mypage-key-actions .login-button,
+.mypage-key-actions .account-secondary-button {
+  margin-top: 20px;
+}
+
+.mypage-danger {
+  color: var(--color-danger);
+}
+
+@media (max-width: 560px) {
+  .genre-picker {
+    grid-template-columns: 1fr;
+  }
+}

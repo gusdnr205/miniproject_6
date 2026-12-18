@@ -1,0 +1,44 @@
+### List books
+GET http://localhost:8080/books
+
+### Create a book using the original classroom example schema
+POST http://localhost:8080/books
+Content-Type: application/json
+
+{"title":"My first book","author":"AIVLE"}
+
+### Read (replace 1 with the returned id)
+GET http://localhost:8080/books/1
+
+### Partial update
+PATCH http://localhost:8080/books/1
+Content-Type: application/json
+
+{"title":"Updated title"}
+
+### Validation: expected 400
+POST http://localhost:8080/books
+Content-Type: application/json
+
+{"title":"","author":"AIVLE"}
+
+### Missing book: expected 404
+GET http://localhost:8080/books/99999999
+
+### Delete: expected 204
+DELETE http://localhost:8080/books/1
+
+### 1) 임시저장: 소개·장르 없이 → 201 나오면 성공
+POST http://localhost:8080/books
+Content-Type: application/json
+
+{ "TITLE": "임시저장 테스트", "AUTHOR_ID": "admin", "AUTHOR_NM": "관리자", "STATUS": "DRAFT" }
+
+### 2) 완료 저장: 소개 없이 → 400 나오면 성공
+POST http://localhost:8080/books
+Content-Type: application/json
+
+{ "TITLE": "완료 테스트", "AUTHOR_ID": "admin", "GENRE": 1, "STATUS": "PUBLISHED" }
+
+### 3) 작성중만 조회 → 1번 책만 나오면 성공
+GET http://localhost:8080/books?STATUS=DRAFT

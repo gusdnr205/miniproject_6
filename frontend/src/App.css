@@ -1,0 +1,54 @@
+/* 1. 모든 요소 기본 여백 제거 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+ 
+/* 2. 페이지 본문 — 가운데 정렬, 너비 제한 */
+body {
+  font-family: Arial, sans-serif;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px;
+  background: #f9fafb;
+}
+ 
+/* 3. 헤더 영역 — 가운데 정렬 */
+header {
+  text-align: center;
+  padding: 24px 0;
+}
+ 
+/* 4. 헤더 제목 색상 */
+header h1 {
+  color: #1B3A5C;
+}
+
+/* 5. 작성 폼 — 가로 정렬 (row 기본) */
+.write-form {
+  display: flex;  gap: 8px;  margin-bottom: 24px;
+}
+
+/* 6. 입력 칸 — 남는 공간 채우기 */
+.write-form input {
+  flex: 1;  padding: 8px 12px;
+  border: 1px solid #ddd;  border-radius: 8px;  font-size: 14px;
+}
+
+/* 7. 추가 버튼 — 민트 강조 (자손 선택자) */
+.write-form button {
+  background: #3CC8BE;  color: white;  border: none;
+  padding: 8px 16px;  border-radius: 8px;  cursor: pointer;
+}
+
+/* 8. 게시글 목록 — 세로 정렬 + 불릿 제거 */
+.post-list {
+  display: flex;  flex-direction: column;  gap: 16px;  list-style: none;
+}
+
+/* 9. 카드 + 내부 요소 (자손 선택자) */
+.post-card { padding: 16px; border: 1px solid #ddd; border-radius: 8px; background: white; }
+.post-card h3 { font-size: 18px; color: #1B3A5C; }
+.post-card p  { font-size: 14px; color: #374151; }
+.post-card button { margin-right: 8px; padding: 4px 12px; border: 1px solid #ddd; border-radius: 4px; }

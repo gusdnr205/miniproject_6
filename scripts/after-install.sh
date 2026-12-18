@@ -1,31 +1,21 @@
-version: 0.0
-os: linux
+#!/bin/bash
+set -euo pipefail
 
-files:
-  - source: backend/
-    destination: /opt/miniproject_6/backend
-  - source: frontend/
-    destination: /opt/miniproject_6/frontend
-  - source: scripts/
-    destination: /opt/miniproject_6/scripts
+APP_DIR="/opt/miniproject_6"
 
-hooks:
-  BeforeInstall:
-    - location: scripts/before-install.sh
-      timeout: 300
-      runas: root
+echo "Starting AfterInstall"
 
-  AfterInstall:
-    - location: scripts/after-install.sh
-      timeout: 300
-      runas: root
+# Nginx 설정 파일 적용
+install -m 644 "$APP_DIR/scripts/nginx.conf" /etc/nginx/nginx.conf
 
-  ApplicationStart:
-    - location: scripts/application-start.sh
-      timeout: 300
-      runas: root
+# Spring Boot 서비스 설정 파일 적용
+install -m 644 "$APP_DIR/scripts/miniproject_6.service" \
+    /etc/systemd/system/miniproject_6.service
 
-  ValidateService:
-    - location: scripts/validate-service.sh
-      timeout: 180
-      runas: root
+# systemd 설정 갱신
+systemctl daemon-reload
+
+# Nginx 설정 문법 검사
+nginx -t
+
+echo "AfterInstall completed"

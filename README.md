@@ -59,3 +59,6 @@ npm run build
 ```
 
 실제 키, 사용자 DB, Git 이력, 의존성 폴더와 빌드 결과물은 복사하지 않았습니다. 팀원마다 로컬 설정 파일을 준비하세요.
+
+
+<!-- pipeline auto-run test -->

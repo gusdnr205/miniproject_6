@@ -65,6 +65,13 @@ external-api:
   data4library:
     api-key: ""
 
+cover:
+  # 표지 이미지 저장용 S3 버킷과 이미지 조회 주소(CloudFront). 값은 Parameter Store → backend/.env
+  # 비어 있으면 S3 업로드를 쓰지 않고 기존처럼 base64로 DB에 저장
+  bucket: ${COVER_BUCKET:}
+  base-url: ${COVER_BASE_URL:}
+  region: ${COVER_REGION:ap-northeast-2}
+
 app:
   # 사용자 API Key 암호화용 AES-256 키. 환경변수 필요
   # openssl rand -base64 32로 생성 / 값 절대 커밋하지 않음

@@ -34,8 +34,11 @@ public class LoginFilter extends OncePerRequestFilter {
         boolean isMyPage = ("/users/me".equals(uri) || uri.startsWith("/users/me/"))
                 && !"OPTIONS".equals(method);
 
-        // 등록·수정·삭제·마이페이지가 아니면 검사 안 함
-        return !(isCreate || isEdit || isMyPage);
+        // 표지 업로드 주소 발급: 로그인한 사용자만 S3 업로드 주소를 받을 수 있음
+        boolean isCoverUpload = "/covers/upload-url".equals(uri) && "POST".equals(method);
+
+        // 등록·수정·삭제·마이페이지·표지 업로드가 아니면 검사 안 함
+        return !(isCreate || isEdit || isMyPage || isCoverUpload);
     }
 
     @Override

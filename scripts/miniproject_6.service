@@ -1,0 +1,20 @@
+[Unit]
+Description=MiniProject 6 Spring Boot Application
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=miniproject_6
+Group=miniproject_6
+
+WorkingDirectory=/opt/miniproject_6/backend
+
+Environment=SERVER_ADDRESS=127.0.0.1
+
+ExecStart=/usr/bin/java -jar /opt/miniproject_6/backend/app.jar
+
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

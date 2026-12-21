@@ -3,11 +3,11 @@ os: linux
 
 files:
   - source: backend/
-    destination: /opt/bookapp/backend
+    destination: /opt/miniproject_6/backend
   - source: frontend/
-    destination: /opt/bookapp/frontend
+    destination: /opt/miniproject_6/frontend
   - source: scripts/
-    destination: /opt/bookapp/scripts
+    destination: /opt/miniproject_6/scripts
 
 file_exists_behavior: OVERWRITE
 

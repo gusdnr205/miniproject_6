@@ -8,6 +8,7 @@ import { getLoginUserId } from '../utils/bookPermissions';
 import { useFetch } from '../api/useFetch';
 import MessageDialog from '../components/MessageDialog';
 import { BOOK_STATUS } from '../constants/bookStatus';
+import { uploadCoverIfNeeded } from '../api/coverUpload';
 
 // 도서 수정 페이지 (/books/:id/edit)
 export default function BookEditPage() {
@@ -55,11 +56,14 @@ export default function BookEditPage() {
   // 저장: PATCH /books/{ID} → 상세 화면으로 이동
   const handleSubmit = async (values) => {
     try {
+      // 표지가 base64면 S3에 올리고 주소로 바꿈 (실패하면 base64 그대로)
+      const finalCoverUrl = await uploadCoverIfNeeded(coverUrl);
+      if (finalCoverUrl !== coverUrl) setCoverUrl(finalCoverUrl); // 저장이 실패해도 다시 올리지 않게
       await saveBook(`/books/${id}`, {
         method: 'PATCH',
         body: {
           ...values,
-          COVER_IMAGE_URL: coverUrl,
+          COVER_IMAGE_URL: finalCoverUrl,
           UPDATED_AT: new Date().toISOString(),
           STATUS: BOOK_STATUS.PUBLISHED, // [임시저장] 저장 버튼은 항상 '완료' (작성중인 책이면 이때 완료로 바뀜)
         },
@@ -77,11 +81,14 @@ export default function BookEditPage() {
   // [임시저장] 작성중인 책만: 작성중 상태 그대로 저장하고 수정 화면에 머무름
   const handleDraft = async (values) => {
     try {
+      // 표지가 base64면 S3에 올리고 주소로 바꿈 (실패하면 base64 그대로)
+      const finalCoverUrl = await uploadCoverIfNeeded(coverUrl);
+      if (finalCoverUrl !== coverUrl) setCoverUrl(finalCoverUrl); // 저장이 실패해도 다시 올리지 않게
       const saved = await saveBook(`/books/${id}`, {
         method: 'PATCH',
         body: {
           ...values,
-          COVER_IMAGE_URL: coverUrl,
+          COVER_IMAGE_URL: finalCoverUrl,
           UPDATED_AT: new Date().toISOString(),
           STATUS: BOOK_STATUS.DRAFT,
         },

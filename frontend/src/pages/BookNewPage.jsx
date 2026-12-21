@@ -6,6 +6,7 @@ import "../styles/ImgGenerator.css";
 import { useFetch } from '../api/useFetch';
 import MessageDialog from '../components/MessageDialog';
 import { BOOK_STATUS } from '../constants/bookStatus';
+import { uploadCoverIfNeeded } from '../api/coverUpload';
 
 // 로그인할 때 LoginPage가 저장한 사용자 정보 { id, userNm }
 function getLoginUser() {
@@ -49,13 +50,16 @@ export default function BookNewPage() {
   const saveNewBook = async (values, status) => {
     const now = new Date().toISOString();
     try {
+      // 표지가 base64면 S3에 올리고 주소로 바꿈 (실패하면 base64 그대로)
+      const finalCoverUrl = await uploadCoverIfNeeded(coverUrl);
+      if (finalCoverUrl !== coverUrl) setCoverUrl(finalCoverUrl); // 저장이 실패해도 다시 올리지 않게
       const saved = await saveBook('/books', {
         method: 'POST',
         body: {
           ...values,
           AUTHOR_NM: values.AUTHOR_NM || loginUser.userNm || '',
           AUTHOR_ID: loginUser.id,
-          COVER_IMAGE_URL: coverUrl,
+          COVER_IMAGE_URL: finalCoverUrl,
           CREATED_AT: now,
           UPDATED_AT: now,
           STATUS: status,

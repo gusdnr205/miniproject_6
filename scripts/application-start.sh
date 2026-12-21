@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-test -s /etc/miniproject_6/app.env
+test -s /opt/miniproject_6/backend/.env
 
 systemctl enable miniproject_6.service
 systemctl restart miniproject_6.service

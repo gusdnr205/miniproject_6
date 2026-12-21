@@ -10,7 +10,6 @@ Group=miniproject_6
 
 WorkingDirectory=/opt/miniproject_6/backend
 
-EnvironmentFile=/etc/miniproject_6/app.env
 Environment=SERVER_ADDRESS=127.0.0.1
 
 ExecStart=/usr/bin/java -jar /opt/miniproject_6/backend/app.jar

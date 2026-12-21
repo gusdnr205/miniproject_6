@@ -56,8 +56,9 @@ public class Book {
     @JsonProperty("GENRE")
     private Long genre;
 
-    // AI 표지 이미지 (base64 Data URL이라 매우 길어서 TEXT로 저장)
-    @Column(columnDefinition = "TEXT")
+    // AI 표지 이미지 (base64 Data URL이라 매우 길어서 LONGTEXT로 저장)
+    // MySQL의 TEXT는 최대 64KB라 이미지가 잘리거나 저장에 실패함 → LONGTEXT(최대 4GB)
+    @Column(columnDefinition = "LONGTEXT")
     @JsonProperty("COVER_IMAGE_URL")
     private String coverImageUrl;
 

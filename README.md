@@ -60,5 +60,8 @@ npm run build
 
 실제 키, 사용자 DB, Git 이력, 의존성 폴더와 빌드 결과물은 복사하지 않았습니다. 팀원마다 로컬 설정 파일을 준비하세요.
 
+## 배포
 
-<!-- pipeline auto-run test -->
+`dev` 브랜치에 push하면 CodePipeline이 Source → Build → Approval(수동 승인) → Deploy(CodeDeploy) 순서로 자동 실행됩니다. 배포 대상은 Auto Scaling 그룹 `team6-bookapp-asg`이며, 한 대씩(OneAtATime) 배포하고 ALB `team6-alb`로 서비스합니다.
+
+- 2026-12-21: dev push 후 파이프라인 자동 실행 확인

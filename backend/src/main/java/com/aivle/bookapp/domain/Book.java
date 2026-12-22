@@ -14,7 +14,13 @@ import java.time.LocalDateTime;
 // 최연진: 필드·길이 검증·LocalDateTime 채택.
 // 최연진: 임시저장(status DRAFT/PUBLISHED) 추가 – 소개·장르 필수 검사는 Service에서 '완료'일 때만.
 @Entity
-@Table(name = "books")
+// 목록 정렬(작성중 먼저 → 최신 등록순)에 맞춘 인덱스. 부하 테스트에서 목록 조회 때 DB CPU가 98%까지 올라 추가
+// - 전체 목록: status, created_at, id 순서 그대로 읽어 앞의 몇 권만 가져옴 (전체 정렬 없음)
+// - 내 도서 목록: author_id로 먼저 좁힌 뒤 같은 순서로 읽음
+@Table(name = "books", indexes = {
+        @Index(name = "idx_books_status_created", columnList = "status, created_at DESC, id DESC"),
+        @Index(name = "idx_books_author_status_created", columnList = "author_id, status, created_at DESC, id DESC")
+})
 @Getter
 @Setter
 @NoArgsConstructor

@@ -1,6 +1,5 @@
 package com.aivle.bookapp.dto;
 
-import com.aivle.bookapp.domain.Book;
 import org.springframework.data.domain.Page;
 
 import java.util.List;
@@ -15,9 +14,9 @@ public record BookPageResponse(
         long totalElements,
         int totalPages) {
 
-    public static BookPageResponse from(Page<Book> page) {
+    public static BookPageResponse from(Page<BookSummary> page) {
         return new BookPageResponse(
-                page.getContent().stream().map(BookSummary::from).toList(),
+                page.getContent(),
                 page.getNumber(),
                 page.getSize(),
                 page.getTotalElements(),

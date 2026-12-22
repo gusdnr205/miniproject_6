@@ -19,8 +19,6 @@ import org.mockito.ArgumentCaptor;                         // [추가] Repositor
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;               // [추가]
 import com.aivle.bookapp.dto.BookPageResponse;
@@ -101,12 +99,20 @@ class BookServiceTest {
         return change;
     }
 
-    // 목록 조회는 Page를 돌려주므로, 빈 페이지를 돌려주게 약속시킴
+    // 목록 조회는 이번 페이지 도서 목록을 돌려주므로, 빈 목록을 돌려주게 약속시킴
     // (조회 전에 400으로 끝나는 테스트에서는 쓰이지 않으므로 lenient)
     @BeforeEach
     void givenEmptyPage() {
         lenient().when(bookRepository.findBooks(any(), any(), any(), any(), any(), any(Pageable.class)))
-                .thenAnswer(inv -> new PageImpl<Book>(List.of()));
+                .thenReturn(List.of());
+    }
+
+    // 한 페이지가 꽉 찬 목록 (전체 권수를 COUNT로 세야 하는 경우)
+    private void givenFullPage(int size) {
+        List<BookSummary> items = java.util.stream.IntStream.range(0, size)
+                .mapToObj(i -> new BookSummary((long) i, "책" + i, null, "user", null, null, BookStatus.PUBLISHED, null))
+                .toList();
+        doReturn(items).when(bookRepository).findBooks(any(), any(), any(), any(), any(), any(Pageable.class));
     }
 
     // findBooks가 Repository에 넘긴 Pageable(페이지 번호·크기·정렬)을 꺼내 옴 (7. 페이지 테스트용)
@@ -689,7 +695,8 @@ class BookServiceTest {
         Book book = bookBy("user");
         book.setCoverImageUrl("https://cdn.example/covers/a.png");
         book.setStatus(BookStatus.PUBLISHED);
-        doReturn(new PageImpl<>(List.of(book), PageRequest.of(1, 8), 9))
+        // 2페이지(page=1)에 1권만 있으면 전체는 8 + 1 = 9권 (COUNT 없이 계산)
+        doReturn(List.of(BookSummary.from(book)))
                 .when(bookRepository).findBooks(any(), any(), any(), any(), any(), any(Pageable.class));
 
         BookPageResponse res = bookService.findBooks(null, null, null, null, null, null, null, 1, 8, false);
@@ -704,5 +711,63 @@ class BookServiceTest {
         assertThat(BookSummary.class.getRecordComponents())
                 .extracting(c -> c.getName())
                 .doesNotContain("content");
+    }
+
+    @Test
+    @DisplayName("7-7 전체 권수: 첫 페이지가 다 차지 않으면 COUNT 쿼리를 실행하지 않는다")
+    void count_skippedWhenFirstPageNotFull() {
+        doReturn(List.of(BookSummary.from(bookBy("user"))))
+                .when(bookRepository).findBooks(any(), any(), any(), any(), any(), any(Pageable.class));
+
+        BookPageResponse res = bookService.findBooks(null, null, null, null, null, null, null, 0, 8, false);
+
+        assertThat(res.totalElements()).isEqualTo(1);
+        verify(bookRepository, never()).countBooks(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("7-8 전체 권수: 같은 조건으로 다시 조회하면 COUNT를 다시 세지 않는다 (캐시)")
+    void count_cachedForSameFilter() {
+        givenFullPage(8);
+        when(bookRepository.countBooks(any(), any(), any(), any(), any())).thenReturn(8000L);
+
+        BookPageResponse first = bookService.findBooks(null, null, null, null, null, null, null, 0, 8, false);
+        BookPageResponse second = bookService.findBooks(null, null, null, null, null, null, null, 0, 8, false);
+
+        assertThat(first.totalElements()).isEqualTo(8000);
+        assertThat(first.totalPages()).isEqualTo(1000);
+        assertThat(second.totalElements()).isEqualTo(8000);
+        verify(bookRepository, times(1)).countBooks(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("7-9 전체 권수: 조건이 다르면 따로 센다")
+    void count_separatePerFilter() {
+        givenFullPage(8);
+        when(bookRepository.countBooks(any(), any(), any(), any(), any())).thenReturn(100L);
+
+        bookService.findBooks(null, null, null, "자바", null, null, null, 0, 8, false);
+        bookService.findBooks(null, null, null, "스프링", null, null, null, 0, 8, false);
+
+        verify(bookRepository).countBooks(isNull(), isNull(), isNull(), eq("자바"), isNull());
+        verify(bookRepository).countBooks(isNull(), isNull(), isNull(), eq("스프링"), isNull());
+    }
+
+    @Test
+    @DisplayName("7-10 전체 권수: 도서를 등록하면 기억해 둔 권수를 버리고 다시 센다")
+    void count_clearedAfterCreate() {
+        givenFullPage(8);
+        when(bookRepository.countBooks(any(), any(), any(), any(), any())).thenReturn(8000L, 8001L);
+        givenSaveReturnsInput();
+
+        bookService.findBooks(null, null, null, null, null, null, null, 0, 8, false);
+        Book draft = new Book();          // 장르 검사가 없는 작성중 도서로 등록
+        draft.setTitle("새 책");
+        draft.setStatus(BookStatus.DRAFT);
+        bookService.create(draft, "user");
+        BookPageResponse after = bookService.findBooks(null, null, null, null, null, null, null, 0, 8, false);
+
+        assertThat(after.totalElements()).isEqualTo(8001);
+        verify(bookRepository, times(2)).countBooks(any(), any(), any(), any(), any());
     }
 }

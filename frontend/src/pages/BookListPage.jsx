@@ -41,21 +41,36 @@ function getStartDate(days) {
   return d.toISOString();
 }
 
+// 한 페이지에 보여 줄 권수: 한 줄 4권 × 2줄 (서버 기본값도 8권)
+const PAGE_SIZE = 8;
+
 // API 명세서 기준 경로 (서버 주소 뒤에 붙는 부분)
-//   내 도서 목록 : /books?AUTHOR_ID={로그인ID}&_sort=CREATED_AT&_order=desc (최신 등록순)
-//   검색        : 받아온 뒤 화면에서 제목·저자로 거름 (q는 표지 base64까지 검색해서 사용 안 함)
+//   내 도서 목록 : /books?AUTHOR_ID={로그인ID}&_sort=CREATED_AT&_order=desc&_draftFirst=true (작성중 먼저, 최신 등록순)
+//   검색        : ...&keyword={검색어}  (서버가 제목·저자에서 찾음, 비어 있으면 생략)
 //   장르 필터    : ...&GENRE={장르ID}  ("장르 전체"면 생략)
 //   등록일  : ...&CREATED_AT_gte={시작 날짜}  (그 날짜 이후에 만든 책만, "전체"면 생략)
 //   상태    : ...&STATUS=DRAFT 또는 PUBLISHED  ("상태: 전체"면 생략) [임시저장]
-function buildBooksUrl(authorId, keyword, genre, days, status) {
-  const params = new URLSearchParams({ _sort: 'CREATED_AT', _order: 'desc' });
+//   페이지  : ...&page={0부터}&size=8  → 응답 { items, page, size, totalElements, totalPages }
+// 예전에는 전체를 받아 화면에서 검색·정렬했지만, 도서가 많으면 응답이 커져서(8,000건 5.7MB)
+// 검색·작성중 먼저 정렬·페이지 나누기를 모두 서버에서 한다.
+function buildBooksUrl(authorId, keyword, genre, days, status, page) {
+  const params = new URLSearchParams({ _sort: 'CREATED_AT', _order: 'desc', _draftFirst: 'true' });
   // 관리자만 작성자 필터를 생략해 다른 사용자의 도서도 관리할 수 있다.
   if (!isAdmin(authorId)) params.append('AUTHOR_ID', authorId);
-  // if (keyword) params.append('q', keyword);  // q(전체 필드 검색)는 표지 base64까지 검색돼서 사용 안 함 → 아래 load()에서 제목·저자로 거름
+  if (keyword) params.append('keyword', keyword);
   if (genre) params.append('GENRE', genre);
   if (days !== '') params.append('CREATED_AT_gte', getStartDate(days));
   if (status) params.append('STATUS', status);
+  params.append('page', String(page));
+  params.append('size', String(PAGE_SIZE));
   return `/books?${params.toString()}`;
+}
+
+// 페이지 번호 버튼 목록: 현재 페이지 앞뒤로 최대 5개 (0부터 시작하는 번호)
+function pageNumbers(current, totalPages) {
+  const count = Math.min(5, totalPages);
+  const start = Math.min(Math.max(0, current - 2), totalPages - count);
+  return Array.from({ length: count }, (_, i) => start + i);
 }
 
 export default function BookListPage() {
@@ -68,6 +83,8 @@ export default function BookListPage() {
   const goCreate = () => navigate('/books/new');
 
   const [books, setBooks] = useState([]);
+  const [page, setPage] = useState(0); // 지금 보는 페이지 (0부터)
+  const [pageInfo, setPageInfo] = useState({ totalElements: 0, totalPages: 0 });
   const [genres, setGenres] = useState([]);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [deleting, setDeleting] = useState(false);
@@ -94,25 +111,23 @@ export default function BookListPage() {
       .catch(() => setGenres([]));
   }, [request]);
 
-  // 책 목록: 처음 + 검색할 때마다
+  // 책 목록: 처음 + 검색할 때마다 + 페이지를 옮길 때마다
+  // 검색어·작성중 먼저 정렬은 서버가 처리하므로 받은 페이지를 그대로 보여 준다
   useEffect(() => {
     if (!authorId) return; // 로그인 안 했으면 불러오지 않음
     let ignore = false;
     async function load() {
       setStatus('loading');
       try {
-        const data = await request(buildBooksUrl(authorId, filter.keyword, filter.genre, filter.days, filter.status));
+        const data = await request(buildBooksUrl(authorId, filter.keyword, filter.genre, filter.days, filter.status, page));
         if (ignore) return;
-        // 제목 또는 저자에 검색어가 들어간 책만 (대소문자 무시)
-        const kw = filter.keyword.toLowerCase();
-        const list = kw
-          ? data.filter((b) => `${b.TITLE} ${b.AUTHOR_NM}`.toLowerCase().includes(kw))
-          : data;
-        // [임시저장] 작성중인 책을 맨 앞으로 (같은 상태끼리는 서버가 준 최신 등록순 그대로)
-        const sorted = [...list].sort(
-          (a, b) => Number(b.STATUS === BOOK_STATUS.DRAFT) - Number(a.STATUS === BOOK_STATUS.DRAFT)
-        );
-        setBooks(sorted);
+        // 삭제 등으로 지금 페이지가 비었으면 마지막 페이지로 이동 (그 페이지를 다시 불러옴)
+        if (data.items.length === 0 && page > 0 && data.totalPages > 0) {
+          setPage(data.totalPages - 1);
+          return;
+        }
+        setBooks(data.items);
+        setPageInfo({ totalElements: data.totalElements, totalPages: data.totalPages });
         setStatus('done');
       } catch (err) {
         if (ignore) return;
@@ -122,7 +137,16 @@ export default function BookListPage() {
     }
     load();
     return () => { ignore = true; };
-  }, [authorId, filter, retry, request]);
+  }, [authorId, filter, page, retry, request]);
+
+  // 페이지 이동: 선택은 페이지마다 따로라 비우고, 맨 위로 올린다
+  const goPage = (next) => {
+    if (next < 0 || next >= pageInfo.totalPages || next === page) return;
+    setSelectedIds(new Set());
+    setDeleteError('');
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // 검색 (버튼 또는 Enter)
   const handleSearch = (e) => {
@@ -130,6 +154,7 @@ export default function BookListPage() {
     // 화면에 보이지 않는 도서가 선택 삭제에 남지 않도록 검색할 때 선택을 초기화한다.
     setSelectedIds(new Set());
     setDeleteError('');
+    setPage(0); // 조건이 바뀌면 첫 페이지부터
     setFilter({ keyword: keywordInput.trim(), genre: genreInput, days: dateInput, status: statusInput });
   };
 
@@ -141,6 +166,7 @@ export default function BookListPage() {
     setStatusInput('');
     setSelectedIds(new Set());
     setDeleteError('');
+    setPage(0);
     setFilter({ keyword: '', genre: '', days: '', status: '' });
   };
 
@@ -184,6 +210,8 @@ export default function BookListPage() {
       const otherFailedCount = failedCount - deniedCount;
       setBooks((current) => current.filter((book) => !removedIds.has(book.ID)));
       setSelectedIds((current) => new Set([...current].filter((id) => !removedIds.has(id))));
+      // 지운 만큼 뒤 페이지의 책이 앞으로 당겨지고 전체 권수도 바뀌므로 지금 페이지를 다시 불러온다
+      if (removedIds.size > 0) setRetry((n) => n + 1);
       if (failedCount) {
         const messages = [];
         if (deniedCount > 0) { messages.push(`${deniedCount}권은 삭제 권한이 없어 삭제하지 못했어요.`); }
@@ -235,7 +263,7 @@ export default function BookListPage() {
   } else {
     content = (
       <>
-        <p className="list-count">{isFiltering ? '검색 결과' : '전체'} {books.length}권 · 작성중 먼저, 최신 등록순</p>
+        <p className="list-count">{isFiltering ? '검색 결과' : '전체'} {pageInfo.totalElements}권 · 작성중 먼저, 최신 등록순</p>
         {deletableBooks.length > 0 && (
           <div className="list-selection">
             <label>
@@ -296,6 +324,33 @@ export default function BookListPage() {
             </article>
           ))}
         </div>
+        {pageInfo.totalPages > 1 && (
+          <nav className="list-pagination" aria-label="페이지 이동">
+            <button type="button" className="list-btn" disabled={deleting || page === 0} onClick={() => goPage(page - 1)}>
+              ‹ 이전
+            </button>
+            {pageNumbers(page, pageInfo.totalPages).map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={n === page ? 'list-btn list-btn-primary' : 'list-btn'}
+                aria-current={n === page ? 'page' : undefined}
+                disabled={deleting}
+                onClick={() => goPage(n)}
+              >
+                {n + 1}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="list-btn"
+              disabled={deleting || page >= pageInfo.totalPages - 1}
+              onClick={() => goPage(page + 1)}
+            >
+              다음 ›
+            </button>
+          </nav>
+        )}
       </>
     );
   }

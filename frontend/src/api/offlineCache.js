@@ -53,12 +53,10 @@ export async function clearCache() {
   }
 }
 
-// 목록 응답이면 책 한 권씩도 /books/{ID} 이름으로 저장해, 오프라인에서 상세 화면도 열리게 한다.
+// 받은 응답을 주소 그대로 저장한다 (목록은 페이지·조건별 주소로, 상세는 /books/{ID}로).
+// 예전에는 목록의 책을 한 권씩 상세(/books/{ID})로도 저장했지만,
+// 목록 응답에는 책 소개(CONTENT)가 없어서 상세 캐시로 쓰면 소개가 비어 보인다.
+// 상세는 상세 화면을 열 때 따로 저장되므로 목록에서는 저장하지 않는다.
 export async function cacheBooks(path, data) {
   await saveCache(path, data);
-  if (path.startsWith('/books') && Array.isArray(data)) {
-    await Promise.all(
-      data.filter((b) => b && b.ID !== undefined).map((b) => saveCache(`/books/${b.ID}`, b)),
-    );
-  }
 }

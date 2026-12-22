@@ -19,12 +19,19 @@ import org.mockito.ArgumentCaptor;                         // [추가] Repositor
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;               // [추가]
+import com.aivle.bookapp.dto.BookPageResponse;
+import com.aivle.bookapp.dto.BookSummary;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.web.server.ResponseStatusException;  // [추가] _sort/_order 400 예외
 
 import java.time.Instant;                                  // [추가]
 import java.time.LocalDateTime;                            // [추가]
 import java.time.ZoneId;                                   // [추가]
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -94,11 +101,24 @@ class BookServiceTest {
         return change;
     }
 
-    // [추가] findBooks가 Repository에 넘긴 Sort를 꺼내 옴 (5. 정렬 테스트용)
-    private Sort capturedSort() {
-        ArgumentCaptor<Sort> captor = ArgumentCaptor.forClass(Sort.class);
+    // 목록 조회는 Page를 돌려주므로, 빈 페이지를 돌려주게 약속시킴
+    // (조회 전에 400으로 끝나는 테스트에서는 쓰이지 않으므로 lenient)
+    @BeforeEach
+    void givenEmptyPage() {
+        lenient().when(bookRepository.findBooks(any(), any(), any(), any(), any(), any(Pageable.class)))
+                .thenAnswer(inv -> new PageImpl<Book>(List.of()));
+    }
+
+    // findBooks가 Repository에 넘긴 Pageable(페이지 번호·크기·정렬)을 꺼내 옴 (7. 페이지 테스트용)
+    private Pageable capturedPageable() {
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
         verify(bookRepository).findBooks(any(), any(), any(), any(), any(), captor.capture());
         return captor.getValue();
+    }
+
+    // [추가] findBooks가 Repository에 넘긴 Sort를 꺼내 옴 (5. 정렬 테스트용)
+    private Sort capturedSort() {
+        return capturedPageable().getSort();
     }
 
     // [추가] findBooks가 Repository에 넘긴 날짜(from)를 꺼내 옴 (6. 목록 조건 테스트용)
@@ -491,7 +511,7 @@ class BookServiceTest {
     @Test
     @DisplayName("5-1 정렬: 아무것도 안 보내면 ID 오름차순 (기본)")
     void sort_default() {
-        bookService.findBooks(null, null, null, null, null, null, null);
+        bookService.findBooks(null, null, null, null, null, null, null, null, null, false);
 
         assertThat(capturedSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "id"));
     }
@@ -499,7 +519,7 @@ class BookServiceTest {
     @Test
     @DisplayName("5-2 정렬: _order가 공백이면 기본(오름차순)")
     void sort_blankOrder() {
-        bookService.findBooks(null, null, null, null, null, null, "  ");
+        bookService.findBooks(null, null, null, null, null, null, "  ", null, null, false);
 
         assertThat(capturedSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "id"));
     }
@@ -507,7 +527,7 @@ class BookServiceTest {
     @Test
     @DisplayName("5-3 정렬: _order=asc면 오름차순")
     void sort_asc() {
-        bookService.findBooks(null, null, null, null, null, null, "asc");
+        bookService.findBooks(null, null, null, null, null, null, "asc", null, null, false);
 
         assertThat(capturedSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "id"));
     }
@@ -515,7 +535,7 @@ class BookServiceTest {
     @Test
     @DisplayName("5-4 정렬: _order=DESC(대문자)도 내림차순")
     void sort_descUpperCase() {
-        bookService.findBooks(null, null, null, null, null, null, "DESC");
+        bookService.findBooks(null, null, null, null, null, null, "DESC", null, null, false);
 
         assertThat(capturedSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "id"));
     }
@@ -523,7 +543,7 @@ class BookServiceTest {
     @Test
     @DisplayName("5-5 정렬: _order가 asc/desc가 아니면 400, 조회 안 함")
     void sort_invalidOrder() {
-        assertThatThrownBy(() -> bookService.findBooks(null, null, null, null, null, null, "abc"))
+        assertThatThrownBy(() -> bookService.findBooks(null, null, null, null, null, null, "abc", null, null, false))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("_order");
         verify(bookRepository, never()).findBooks(any(), any(), any(), any(), any(), any());
@@ -532,7 +552,7 @@ class BookServiceTest {
     @Test
     @DisplayName("5-6 정렬: _sort=CREATED_AT이면 등록일 순, 같으면 ID 순")
     void sort_createdAtDesc() {
-        bookService.findBooks(null, null, null, null, null, "CREATED_AT", "desc");
+        bookService.findBooks(null, null, null, null, null, "CREATED_AT", "desc", null, null, false);
 
         assertThat(capturedSort()).isEqualTo(
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
@@ -541,7 +561,7 @@ class BookServiceTest {
     @Test
     @DisplayName("5-7 정렬: 허용 안 된 _sort면 400, 조회 안 함")
     void sort_invalidField() {
-        assertThatThrownBy(() -> bookService.findBooks(null, null, null, null, null, "title", "asc"))
+        assertThatThrownBy(() -> bookService.findBooks(null, null, null, null, null, "title", "asc", null, null, false))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("_sort");
         verify(bookRepository, never()).findBooks(any(), any(), any(), any(), any(), any());
@@ -550,7 +570,7 @@ class BookServiceTest {
     @Test
     @DisplayName("5-8 정렬: _sort가 공백이면 기본(ID 순)")
     void sort_blankField() {
-        bookService.findBooks(null, null, null, null, null, "  ", "desc");
+        bookService.findBooks(null, null, null, null, null, "  ", "desc", null, null, false);
 
         assertThat(capturedSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "id"));
     }
@@ -560,7 +580,7 @@ class BookServiceTest {
     @Test
     @DisplayName("6-1 목록: 날짜를 안 보내면 날짜 조건 없이(null) 조회")
     void list_noDate() {
-        bookService.findBooks(null, null, null, null, null, null, null);
+        bookService.findBooks(null, null, null, null, null, null, null, null, null, false);
 
         assertThat(capturedFrom()).isNull();
     }
@@ -568,7 +588,7 @@ class BookServiceTest {
     @Test
     @DisplayName("6-2 목록: UTC 날짜를 서버 시간으로 바꿔서 조회")
     void list_dateConverted() {
-        bookService.findBooks(null, null, "2025-01-01T00:00:00Z", null, null, null, null);
+        bookService.findBooks(null, null, "2025-01-01T00:00:00Z", null, null, null, null, null, null, false);
 
         // 컴퓨터 시간대와 상관없이, 서버 시간으로 바꾼 값이 같은 '순간'인지 확인
         assertThat(capturedFrom().atZone(ZoneId.systemDefault()).toInstant())
@@ -578,7 +598,7 @@ class BookServiceTest {
     @Test
     @DisplayName("6-3 목록: 작성자·장르·검색어는 받은 값 그대로 넘긴다")
     void list_filtersPassed() {
-        bookService.findBooks("user", NEW_GENRE, null, "자바", null, null, null);
+        bookService.findBooks("user", NEW_GENRE, null, "자바", null, null, null, null, null, false);
 
         verify(bookRepository).findBooks(eq("user"), eq(NEW_GENRE), isNull(), eq("자바"), isNull(), any());
     }
@@ -587,7 +607,7 @@ class BookServiceTest {
     @Test
     @DisplayName("6-4 목록: 날짜 형식이 틀리면 400, 조회 안 함")
     void list_invalidDate() {
-        assertThatThrownBy(() -> bookService.findBooks(null, null, "2025-13-45", null, null, null, null))
+        assertThatThrownBy(() -> bookService.findBooks(null, null, "2025-13-45", null, null, null, null, null, null, false))
                 .isInstanceOf(InvalidFieldException.class);
         verify(bookRepository, never()).findBooks(any(), any(), any(), any(), any(), any());
     }
@@ -596,8 +616,93 @@ class BookServiceTest {
     @Test
     @DisplayName("6-5 목록: 상태(작성중/완료)는 받은 값 그대로 넘긴다")
     void list_statusPassed() {
-        bookService.findBooks(null, null, null, null, BookStatus.DRAFT, null, null);
+        bookService.findBooks(null, null, null, null, BookStatus.DRAFT, null, null, null, null, false);
 
         verify(bookRepository).findBooks(isNull(), isNull(), isNull(), isNull(), eq(BookStatus.DRAFT), any());
+    }
+
+    @Test
+    @DisplayName("6-6 목록: 검색어가 공백뿐이면 검색 조건 없이(null), 앞뒤 공백은 지우고 넘긴다")
+    void list_keywordTrimmed() {
+        bookService.findBooks(null, null, null, "   ", null, null, null, null, null, false);
+        verify(bookRepository).findBooks(isNull(), isNull(), isNull(), isNull(), isNull(), any());
+
+        clearInvocations(bookRepository);
+        bookService.findBooks(null, null, null, " 자바 ", null, null, null, null, null, false);
+        verify(bookRepository).findBooks(isNull(), isNull(), isNull(), eq("자바"), isNull(), any());
+    }
+
+    // ===== 7. 페이지 나누기 (page, size, _draftFirst) =====
+
+    @Test
+    @DisplayName("7-1 페이지: 아무것도 안 보내면 0페이지, 8권")
+    void page_default() {
+        bookService.findBooks(null, null, null, null, null, null, null, null, null, false);
+
+        Pageable pageable = capturedPageable();
+        assertThat(pageable.getPageNumber()).isZero();
+        assertThat(pageable.getPageSize()).isEqualTo(BookService.DEFAULT_PAGE_SIZE).isEqualTo(8);
+    }
+
+    @Test
+    @DisplayName("7-2 페이지: 보낸 page, size 그대로 조회")
+    void page_passed() {
+        bookService.findBooks(null, null, null, null, null, null, null, 2, 20, false);
+
+        Pageable pageable = capturedPageable();
+        assertThat(pageable.getPageNumber()).isEqualTo(2);
+        assertThat(pageable.getPageSize()).isEqualTo(20);
+    }
+
+    @Test
+    @DisplayName("7-3 페이지: size가 최대(100)보다 크면 100으로 줄인다 (전체를 한 번에 받아 가기 방지)")
+    void page_sizeCapped() {
+        bookService.findBooks(null, null, null, null, null, null, null, 0, 100000, false);
+
+        assertThat(capturedPageable().getPageSize()).isEqualTo(BookService.MAX_PAGE_SIZE);
+    }
+
+    @Test
+    @DisplayName("7-4 페이지: page가 음수거나 size가 1 미만이면 400, 조회 안 함")
+    void page_invalid() {
+        assertThatThrownBy(() -> bookService.findBooks(null, null, null, null, null, null, null, -1, 8, false))
+                .isInstanceOf(InvalidFieldException.class);
+        assertThatThrownBy(() -> bookService.findBooks(null, null, null, null, null, null, null, 0, 0, false))
+                .isInstanceOf(InvalidFieldException.class);
+        verify(bookRepository, never()).findBooks(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("7-5 정렬: _draftFirst면 작성중 먼저, 그 안에서 요청한 순서")
+    void page_draftFirst() {
+        bookService.findBooks(null, null, null, null, null, "CREATED_AT", "desc", null, null, true);
+
+        assertThat(capturedSort()).isEqualTo(
+                Sort.by(Sort.Direction.ASC, "status")
+                        .and(Sort.by(Sort.Direction.DESC, "createdAt"))
+                        .and(Sort.by(Sort.Direction.DESC, "id")));
+    }
+
+    @Test
+    @DisplayName("7-6 응답: 페이지 정보와 도서를 담고, 책 소개(CONTENT)는 뺀다")
+    void page_response() {
+        Book book = bookBy("user");
+        book.setCoverImageUrl("https://cdn.example/covers/a.png");
+        book.setStatus(BookStatus.PUBLISHED);
+        doReturn(new PageImpl<>(List.of(book), PageRequest.of(1, 8), 9))
+                .when(bookRepository).findBooks(any(), any(), any(), any(), any(), any(Pageable.class));
+
+        BookPageResponse res = bookService.findBooks(null, null, null, null, null, null, null, 1, 8, false);
+
+        assertThat(res.page()).isEqualTo(1);
+        assertThat(res.size()).isEqualTo(8);
+        assertThat(res.totalElements()).isEqualTo(9);
+        assertThat(res.totalPages()).isEqualTo(2);
+        assertThat(res.items()).containsExactly(BookSummary.from(book));
+        assertThat(res.items().get(0).title()).isEqualTo(OLD_TITLE);
+        // 목록 응답에는 소개 필드 자체가 없음
+        assertThat(BookSummary.class.getRecordComponents())
+                .extracting(c -> c.getName())
+                .doesNotContain("content");
     }
 }

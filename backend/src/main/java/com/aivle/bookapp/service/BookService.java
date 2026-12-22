@@ -3,6 +3,7 @@ package com.aivle.bookapp.service;
 import com.aivle.bookapp.domain.Book;
 import com.aivle.bookapp.domain.BookStatus;
 import com.aivle.bookapp.dto.BookPageResponse;
+import com.aivle.bookapp.dto.BookSummary;
 import com.aivle.bookapp.exception.AccessDeniedException;
 import com.aivle.bookapp.exception.BookNotFoundException;
 import com.aivle.bookapp.exception.BookValidationException;
@@ -12,19 +13,23 @@ import com.aivle.bookapp.exception.SessionExpiredException;
 import com.aivle.bookapp.repository.BookRepository;
 import com.aivle.bookapp.repository.GenreRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +40,9 @@ import java.util.Map;
 public class BookService {
     private final BookRepository bookRepository;
     private final GenreRepository genreRepository;
+
+    // 목록 전체 권수를 10초 동안 기억 (BookCountCache 설명 참고)
+    private final BookCountCache countCache = new BookCountCache(Duration.ofSeconds(10));
 
     @Transactional(readOnly = true)
     public Book findById(Long id) {
@@ -48,6 +56,7 @@ public class BookService {
         Book book = findById(id);
         checkPermission(book, loginId, role, true);
         bookRepository.delete(book);
+        countCache.clear();
     }
 
     // 정서윤: 인가(403). 수정=작성자, 삭제=작성자·ADMIN
@@ -73,7 +82,9 @@ public class BookService {
         }
         // [임시저장] '완료'일 때만 소개·장르 필수 검사
         validateForPublish(book);
-        return bookRepository.save(book);
+        Book saved = bookRepository.save(book);
+        countCache.clear();
+        return saved;
     }
 
     @Transactional
@@ -104,7 +115,9 @@ public class BookService {
         // [임시저장] 기존 값과 합쳐진 최종 상태로 검사
         // (예: 소개는 예전에 써 뒀고 이번엔 '완료'만 보낸 경우도 통과)
         validateForPublish(existing);
-        return bookRepository.save(existing);
+        Book saved = bookRepository.save(existing);
+        countCache.clear();    // 상태(작성중/완료)가 바뀌면 조건별 권수도 바뀜
+        return saved;
     }
 
     // [임시저장] '완료'로 저장할 때만 소개·장르 필수 검사. 작성중(DRAFT)이면 그냥 통과
@@ -127,6 +140,7 @@ public class BookService {
 
     // [임시저장] status 파라미터 추가 (null이면 전체 조회)
     // 페이지 나누기(page, size), 작성중 먼저 정렬(draftFirst) 추가. 응답에서 책 소개(CONTENT)는 뺌
+    // DB에서도 목록에 필요한 칼럼만 읽는다 (BookRepository.findBooks)
     @Transactional(readOnly=true)
     public BookPageResponse findBooks(String authorId, Long genre, String createdAtGte, String keyword,
                                       BookStatus status, String sort, String order,
@@ -148,7 +162,15 @@ public class BookService {
         }
         // 검색어가 공백뿐이면 검색 조건 없이 조회 (LIKE '%  %'로 엉뚱하게 걸러지지 않게)
         String kw = StringUtils.hasText(keyword) ? keyword.trim() : null;
-        return BookPageResponse.from(bookRepository.findBooks(authorId, genre, from, kw, status, pageable));
+        List<BookSummary> items = bookRepository.findBooks(authorId, genre, from, kw, status, pageable);
+        // 전체 권수: 첫 페이지가 다 차지 않았거나 마지막 페이지면 COUNT 없이 계산 (PageableExecutionUtils)
+        // 그 밖에는 같은 조건의 권수를 잠깐 기억해 두고 다시 세지 않음
+        List<Object> countKey = Arrays.asList(authorId, genre, from, kw, status);
+        LocalDateTime fromFinal = from;
+        Page<BookSummary> result = PageableExecutionUtils.getPage(items, pageable,
+                () -> countCache.get(countKey,
+                        () -> bookRepository.countBooks(authorId, genre, fromFinal, kw, status)));
+        return BookPageResponse.from(result);
     }
 
     // page는 0부터. 음수면 400, size는 1 미만이면 400, 최대값보다 크면 최대값으로 줄임

@@ -5,7 +5,8 @@ import com.aivle.bookapp.domain.BookStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import java.time.LocalDateTime;
 
 import java.util.List;
@@ -17,7 +18,8 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     List<Book> findByTitleAndAuthorNm(String title, String authorNm);
     List<Book> findByAuthorNm(String authorNm);
 
-    // 최연진 기본 조회 유지, 정서윤 복합 필터 추가; Sort로 정렬 적용.
+    // 최연진 기본 조회 유지, 정서윤 복합 필터 추가.
+    // 전체를 한 번에 돌려주지 않도록 Pageable로 페이지 나누기·정렬 적용 (부하 테스트 결과)
     @Query("""
         SELECT b FROM Book b
         WHERE (:authorId IS NULL OR b.authorId = :authorId)
@@ -28,10 +30,10 @@ public interface BookRepository extends JpaRepository<Book, Long> {
                OR b.title LIKE CONCAT('%', :keyword, '%')
                OR b.authorNm LIKE CONCAT('%', :keyword, '%'))
         """)
-    List<Book> findBooks(@Param("authorId") String authorId,
+    Page<Book> findBooks(@Param("authorId") String authorId,
                          @Param("genre") Long genre,
                          @Param("from") LocalDateTime from,
                          @Param("keyword") String keyword,
                          @Param("status") BookStatus status,
-                         Sort sort);
+                         Pageable pageable);
 }

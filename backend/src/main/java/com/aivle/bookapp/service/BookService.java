@@ -2,6 +2,7 @@ package com.aivle.bookapp.service;
 
 import com.aivle.bookapp.domain.Book;
 import com.aivle.bookapp.domain.BookStatus;
+import com.aivle.bookapp.dto.BookPageResponse;
 import com.aivle.bookapp.exception.AccessDeniedException;
 import com.aivle.bookapp.exception.BookNotFoundException;
 import com.aivle.bookapp.exception.BookValidationException;
@@ -11,6 +12,8 @@ import com.aivle.bookapp.exception.SessionExpiredException;
 import com.aivle.bookapp.repository.BookRepository;
 import com.aivle.bookapp.repository.GenreRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -117,12 +120,20 @@ public class BookService {
         }
     }
 
-    // [임시저장] status 파라미터 추가 (null이면 전체 조회)
-    @Transactional(readOnly=true)
-    public List<Book> findBooks(String authorId, Long genre, String createdAtGte, String keyword,
-                                BookStatus status, String sort, String order) {
+    // 목록 페이지 크기. 기본 8권(화면 한 줄 4권 × 2줄), 한 번에 최대 100권
+    // size를 크게 보내 전체를 한 번에 받아 가는 요청을 막는다 (부하 테스트: 8,000건 전체 응답 5.7MB)
+    public static final int DEFAULT_PAGE_SIZE = 8;
+    public static final int MAX_PAGE_SIZE = 100;
 
-        Sort sortSpec = buildSort(sort, order);
+    // [임시저장] status 파라미터 추가 (null이면 전체 조회)
+    // 페이지 나누기(page, size), 작성중 먼저 정렬(draftFirst) 추가. 응답에서 책 소개(CONTENT)는 뺌
+    @Transactional(readOnly=true)
+    public BookPageResponse findBooks(String authorId, Long genre, String createdAtGte, String keyword,
+                                      BookStatus status, String sort, String order,
+                                      Integer page, Integer size, boolean draftFirst) {
+
+        Sort sortSpec = buildSort(sort, order, draftFirst);
+        Pageable pageable = buildPageable(page, size, sortSpec);
         LocalDateTime from = null;
 
         if (createdAtGte != null) {
@@ -135,12 +146,35 @@ public class BookService {
                 throw new InvalidFieldException("CREATED_AT_gte", "날짜 형식이 올바르지 않습니다. 예: 2025-01-01T00:00:00Z");
             }
         }
-        return bookRepository.findBooks(authorId, genre, from, keyword, status, sortSpec);
+        // 검색어가 공백뿐이면 검색 조건 없이 조회 (LIKE '%  %'로 엉뚱하게 걸러지지 않게)
+        String kw = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        return BookPageResponse.from(bookRepository.findBooks(authorId, genre, from, kw, status, pageable));
+    }
+
+    // page는 0부터. 음수면 400, size는 1 미만이면 400, 최대값보다 크면 최대값으로 줄임
+    private Pageable buildPageable(Integer page, Integer size, Sort sortSpec) {
+        int p = (page == null) ? 0 : page;
+        int s = (size == null) ? DEFAULT_PAGE_SIZE : size;
+        if (p < 0) {
+            throw new InvalidFieldException("page", "page는 0 이상이어야 합니다.");
+        }
+        if (s < 1) {
+            throw new InvalidFieldException("size", "size는 1 이상이어야 합니다.");
+        }
+        return PageRequest.of(p, Math.min(s, MAX_PAGE_SIZE), sortSpec);
     }
 
     private static final Map<String, String> ALLOWED_SORT_FIELDS = Map.of(
             "CREATED_AT", "createdAt"
     );
+
+    // draftFirst면 작성중(DRAFT)을 맨 앞에 두고 그 안에서 요청한 순서로 정렬
+    // (STATUS는 글자로 저장되어 오름차순이면 "DRAFT"가 "PUBLISHED"보다 앞)
+    // 예전에는 화면이 받은 목록을 직접 정렬했지만, 페이지를 나누면 페이지마다 따로 정렬되므로 서버에서 정렬한다
+    private Sort buildSort(String sort, String order, boolean draftFirst) {
+        Sort base = buildSort(sort, order);
+        return draftFirst ? Sort.by(Sort.Direction.ASC, "status").and(base) : base;
+    }
 
     private Sort buildSort(String sort, String order) {
         Sort.Direction direction;

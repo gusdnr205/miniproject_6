@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import db from '../../db.json'
+import { genreName } from '../constants/genres'
 
 function ImgGeneratorKeywords({ title, content, genre_code, api_key, onKeywordsChange, initialKeywords = [] }) {
   const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
@@ -10,9 +10,7 @@ function ImgGeneratorKeywords({ title, content, genre_code, api_key, onKeywordsC
   const hasExtractedKeywords = useRef(initialKeywords.length > 0)
   const keywordsRef = useRef(initialKeywords)
 
-  const genre = db.genre.find(
-    (item) => String(item.ID) === String(genre_code),
-  )?.GENRE_NM ?? ''
+  const genre = genreName(genre_code)
 
   useEffect(() => {
     if (!api_key || hasExtractedKeywords.current) return

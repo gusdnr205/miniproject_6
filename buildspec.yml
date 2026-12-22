@@ -15,8 +15,7 @@ phases:
 
   pre_build:
     commands:
-      - echo "프론트엔드 의존성 설치" 
-      - echo "실패 알림 테스트" && exit 1
+      - echo "프론트엔드 의존성 설치"
       - cd "$CODEBUILD_SRC_DIR/frontend" && npm ci
 
   build:

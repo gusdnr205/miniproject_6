@@ -13,7 +13,7 @@ curl -fsS --max-time 5 http://127.0.0.1/ > /dev/null
 for i in {1..20}; do
     STATUS=$(curl -s --max-time 3 \
         -o /dev/null -w "%{http_code}" \
-        http://127.0.0.1/api/rollback-test-404 || true)
+        http://127.0.0.1/api/genre || true)
 
     if [ "$STATUS" = "200" ]; then
         echo "Deployment validation successful"

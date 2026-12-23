@@ -44,7 +44,7 @@ npm ci
 npm run dev
 ```
 
-브라우저에서 터미널에 표시된 주소(기본 `http://localhost:5173`)를 엽니다. `frontend/.env`의 `VITE_API_URL=http://localhost:8080`으로 백엔드에 연결합니다. 프론트엔드와 백엔드 사이에 소스 파일의 상대 경로 참조는 없습니다.
+브라우저에서 터미널에 표시된 주소(기본 `http://localhost:5173`)를 엽니다. 프론트는 API를 상대 경로 `/api`로 요청하고(`frontend/.env`의 `VITE_API_URL=/api`, 없으면 기본값), Vite 개발 서버가 `/api`를 떼어 `http://localhost:8080`으로 프록시합니다. 배포 환경에서는 nginx가 같은 규칙으로 넘깁니다. 프론트엔드와 백엔드 사이에 소스 파일의 상대 경로 참조는 없습니다.
 
 ## 검증
 
@@ -59,3 +59,9 @@ npm run build
 ```
 
 실제 키, 사용자 DB, Git 이력, 의존성 폴더와 빌드 결과물은 복사하지 않았습니다. 팀원마다 로컬 설정 파일을 준비하세요.
+
+## 배포
+
+`dev` 브랜치에 push하면 CodePipeline이 Source → Build → Approval(수동 승인) → Deploy(CodeDeploy) 순서로 자동 실행됩니다. 배포 대상은 Auto Scaling 그룹 `team6-bookapp-asg`이며, 한 대씩(OneAtATime) 배포하고 ALB `team6-alb`로 서비스합니다.
+
+- 2026-12-21: dev push 후 파이프라인 자동 실행 확인

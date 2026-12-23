@@ -14,16 +14,19 @@ spring:
       # DevTools가 개발 중 always로 켜는 것을 명시적으로 덮어씀 (Spring Boot 4: server.error → spring.web.error)
       include-stacktrace: never
   datasource:
-    driver-class-name: org.h2.Driver
+    # 드라이버는 url을 보고 Spring이 고름 (H2 또는 MySQL)
+    # 배포 서버: Parameter Store에서 받은 backend/.env의 DB_URL·DB_USERNAME·DB_PASSWORD로 RDS MySQL에 접속
+    # 로컬: 값이 없으면 아래 기본값인 H2 파일 DB를 그대로 사용
     # [원본 – 보존] 메모리 DB: 서버를 끄면 데이터가 사라짐
     # url: jdbc:h2:mem:bookdb
     # 파일 DB: 프로젝트의 data/bookdb.mv.db에 저장 → 재시작해도 유지 (data/는 .gitignore에 포함)
-    url: jdbc:h2:file:./data/bookdb
-    username: sa
-    password: 1234
+    url: ${DB_URL:jdbc:h2:file:./data/bookdb}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:1234}
   h2:
     console:
-      enabled: true
+      # 서버에서는 꺼 둠. 로컬에서 쓰려면 backend/.env에 H2_CONSOLE_ENABLED=true
+      enabled: ${H2_CONSOLE_ENABLED:false}
       path: /h2-console
   jpa:
     hibernate:
@@ -31,7 +34,8 @@ spring:
       # ddl-auto: create
       # update: 기존 테이블·데이터 유지, Entity에 새 필드가 생기면 컬럼만 추가
       ddl-auto: update
-    show-sql: true
+    # 서버 로그가 SQL로 가득 차지 않도록 기본은 끔. 로컬에서 보려면 SHOW_SQL=true
+    show-sql: ${SHOW_SQL:false}
   # 비밀번호 재설정 메일 (Gmail SMTP + 앱 비밀번호). 값은 환경변수로만, 기본값은 빈 문자열
   # 환경변수가 없어도 서버는 정상 시작되고, 재설정 요청만 502로 응답
   mail:
@@ -60,6 +64,13 @@ external-api:
     api-key: ""
   data4library:
     api-key: ""
+
+cover:
+  # 표지 이미지 저장용 S3 버킷과 이미지 조회 주소(CloudFront). 값은 Parameter Store → backend/.env
+  # 비어 있으면 S3 업로드를 쓰지 않고 기존처럼 base64로 DB에 저장
+  bucket: ${COVER_BUCKET:}
+  base-url: ${COVER_BASE_URL:}
+  region: ${COVER_REGION:ap-northeast-2}
 
 app:
   # 사용자 API Key 암호화용 AES-256 키. 환경변수 필요

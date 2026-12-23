@@ -1,4 +1,4 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
+import { API_URL } from './config';
 
 export async function getInsights(path, signal) {
   const response = await fetch(`${API_URL}${path}`, { signal });

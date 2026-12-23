@@ -1,0 +1,48 @@
+version: 0.2
+
+env:
+  variables:
+    VITE_API_URL: "/api"
+
+phases:
+  install:
+    runtime-versions:
+      java: corretto17
+      nodejs: 22
+    commands:
+      - java -version
+      - node -v
+
+  pre_build:
+    commands:
+      - echo "프론트엔드 의존성 설치"
+      - cd "$CODEBUILD_SRC_DIR/frontend" && npm ci
+
+  build:
+    commands:
+      - echo "백엔드 빌드 + 테스트"
+      - cd "$CODEBUILD_SRC_DIR/backend" && chmod +x gradlew && ./gradlew clean build --no-daemon
+      - echo "프론트엔드 lint + 빌드 (VITE_API_URL=$VITE_API_URL)"
+      - cd "$CODEBUILD_SRC_DIR/frontend" && npm run lint && npm run build
+
+  post_build:
+    commands:
+      - echo "배포 묶음(deploy/) 만들기"
+      - cd "$CODEBUILD_SRC_DIR"
+      - rm -rf deploy && mkdir -p deploy/backend deploy/frontend
+      - cp $(ls backend/build/libs/*.jar | grep -v -- '-plain.jar') deploy/backend/app.jar
+      - cp -r frontend/dist/. deploy/frontend/
+      - if [ -f appspec.yml ]; then cp appspec.yml deploy/; else echo "appspec.yml 없음 (Day 1 빌드만 확인할 때는 정상)"; fi
+      - if [ -d scripts ]; then cp -r scripts deploy/; fi
+      - find deploy -maxdepth 2
+
+artifacts:
+  base-directory: deploy
+  files:
+    - '**/*'
+
+cache:
+  paths:
+    - '/root/.gradle/caches/**/*'
+    - '/root/.gradle/wrapper/**/*'
+    - '/root/.npm/**/*'

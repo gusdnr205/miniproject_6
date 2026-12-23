@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
+import { API_URL } from './config';
 import { cacheBooks, readCache } from './offlineCache';
-
-const API_URL = import.meta.env.VITE_API_URL?.replace(/\/+$/, '');
 
 // 화면 위쪽 안내 띠(OfflineBanner)에 지금 상태를 알리는 신호
 const notify = (name) => window.dispatchEvent(new Event(name));
@@ -15,10 +14,6 @@ export function useFetch() {
         setError(null);
 
         try {
-            if (!API_URL) {
-                throw new Error('.env에 VITE_API_URL을 설정하세요.');
-            }
-
             const options = { method, headers: {} };
 
             // 로그인 토큰(JWT)이 있으면 모든 요청에 실어 보낸다 (등록·수정·삭제 권한 확인용)

@@ -210,4 +210,26 @@ class LoginFilterTest {
         assertThat(passedToNext()).isTrue();
         assertThat(req.getAttribute("loginId")).isEqualTo("user");   // MyPageController가 누구 정보인지 알 수 있음
     }
+
+    // ===== 4. 표지 업로드 주소 발급 =====
+
+    @Test
+    @DisplayName("4-1 401: 표지 업로드 주소(POST /covers/upload-url)는 토큰이 없으면 401")
+    void coverUpload_noToken() throws Exception {
+        loginFilter.doFilter(request("POST", "/covers/upload-url"), response, chain);
+
+        assertThat(passedToNext()).isFalse();
+        assertThat(response.getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("4-2 통과: 표지 업로드 주소에 올바른 토큰이면 loginId를 붙여 넘긴다")
+    void coverUpload_validToken() throws Exception {
+        MockHttpServletRequest req = withToken(request("POST", "/covers/upload-url"), jwtProvider.createToken("user", "USER"));
+
+        loginFilter.doFilter(req, response, chain);
+
+        assertThat(passedToNext()).isTrue();
+        assertThat(req.getAttribute("loginId")).isEqualTo("user");
+    }
 }

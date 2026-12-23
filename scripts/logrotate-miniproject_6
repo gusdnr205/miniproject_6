@@ -1,0 +1,10 @@
+# 앱 로그(app.log)가 계속 커지지 않도록 하루마다 나누고 7일치만 보관
+# copytruncate: 앱을 다시 시작하지 않고 파일을 비움
+/var/log/miniproject_6/app.log {
+    daily
+    rotate 7
+    missingok
+    notifempty
+    compress
+    copytruncate
+}

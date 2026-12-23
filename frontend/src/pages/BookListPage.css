@@ -28,6 +28,11 @@
 /* 카드 배치: 넓으면 4개, 중간 2개, 좁으면 1개 */
 .list-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 @media (max-width: 960px) { .list-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 페이지 이동 버튼: 목록 아래 가운데 (한 페이지 8권 = 4권 × 2줄) */
+.list-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 24px; }
+.list-pagination .list-btn { min-width: 40px; }
+.list-pagination .list-btn:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 560px) {
   .list-grid { grid-template-columns: 1fr; }
   .list-search { flex-direction: column; align-items: stretch; }

@@ -180,14 +180,14 @@ Copy-Item .env.example .env
 `.env`:
 
 ```dotenv
-VITE_API_URL=http://localhost:8080
+VITE_API_URL=/api
 ```
 
 ```powershell
 npm run dev
 ```
 
-`http://localhost:5173`에 접속합니다. `.env` 변경 시 Vite를 재시작합니다. 통합 실행에는 `npm run dev:api`가 필요하지 않습니다.
+`http://localhost:5173`에 접속합니다. 프론트는 모든 API를 상대 경로 `/api`로 요청하고, 개발 중에는 Vite 프록시(`vite.config.js`), 배포 시에는 nginx가 앞의 `/api`를 떼어 `http://localhost:8080`으로 넘깁니다(예: `/api/books` → `/books`). `.env` 변경 시 Vite를 재시작합니다. 통합 실행에는 `npm run dev:api`가 필요하지 않습니다.
 
 OpenAI 키는 회원가입 또는 마이페이지에서 선택적으로 등록합니다. 등록된 키는 서버 DB에 AES-GCM으로 암호화해 저장하고, 표지 생성 창을 열면 JWT로 본인 키를 조회해 자동 입력합니다. 키 미등록 시 오류 없이 직접 입력할 수 있으며, 브라우저에서 OpenAI를 직접 호출합니다. YES24·정보나루 서버 키와는 별개입니다.
 
